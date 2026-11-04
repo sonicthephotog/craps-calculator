@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1a22">
+<title>Craps Chip Payout</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0f14;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer;border:0;background:none;padding:0}
+#app{height:100vh;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;background:#0b0f14}
+
+/* ---------- payout header ---------- */
+#pay{background:linear-gradient(#12232e,#0c171e);padding:max(8px,env(safe-area-inset-top)) 12px 8px;position:relative}
+#sel{font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#9fb6c6;min-height:17px;padding-right:40px}
+#gear{position:absolute;right:8px;top:max(4px,env(safe-area-inset-top));width:40px;height:36px;font-size:20px;color:#9fb6c6}
+.amt{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}
+.amt small{font-size:13px;color:#9fb6c6;letter-spacing:.08em}
+#amt{font-size:30px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#stacks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:end;height:132px}
+.col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}
+.col.zero{opacity:.22}
+.cnt{font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.stk{display:flex;flex-direction:column-reverse;align-items:center}
+.sc{width:58px;height:9px;margin-top:1px;border-radius:3px;border:1px solid rgba(0,0,0,.45);background:repeating-linear-gradient(90deg,var(--edge) 0 5px,var(--c) 5px 13px)}
+.more{font-size:11px;color:#9fb6c6;line-height:1}
+.den{font-size:11px;font-weight:800;padding:1px 8px;border-radius:9px;background:var(--c);color:var(--txt);border:1px solid rgba(255,255,255,.35)}
+#note{font-size:12.5px;color:#c9d6df;min-height:17px;margin-top:5px}
+#note b{color:#ffd84a;font-weight:700}
+
+/* ---------- felt ---------- */
+#grid.fill{flex:1;min-height:0}
+.fill .hw{height:100%;grid-template-rows:minmax(74px,1fr) minmax(74px,1fr)}
+#outs:empty{display:none}
+#felt{flex:1;min-height:0;overflow-y:auto;padding:10px 10px;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 20%,#14693a,#0a4423 70%)}
+.nums{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.nb{height:150px;height:clamp(118px,24dvh,200px);border-radius:10px;border:3px solid #9fb09f;background:#0e3a1c;color:#ffd84a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:34px;font-weight:800}
+.nb span{font-size:12px;font-weight:700;color:#d6efd9}
+.nb.on{background:#43a24f;border-color:#ffd84a;color:#fff}
+.nb.on span{color:#fff}
+.nb:disabled{opacity:.22}
+.hw{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hwt{min-height:0;overflow:hidden;padding:10px 8px;border-radius:16px;border:3px solid #7da0bb;background:#0b1f28;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:700;color:#e6eef3}
+.hwt.on{background:#43a24f;border-color:#ffd84a;color:#fff}
+.dice{flex:1;min-height:0;width:100%;display:flex;gap:12px;align-items:center;justify-content:center}
+.dice svg{display:block;height:100%;max-height:64px;width:auto;aspect-ratio:1/1;max-width:calc(50% - 6px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.hint{margin-top:10px;text-align:center;font-size:13px;color:#b9dcc2}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.gt{grid-column:1/-1;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#cfeedd;margin-top:2px}
+.gt:first-child{margin-top:0}
+.tile{min-height:46px;border-radius:12px;border:3px solid #a53a3a;background:#12240f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;font-size:19px;font-weight:800;line-height:1.05;text-align:center}
+.tile span{font-size:12px;font-weight:600;color:#d8e8dc}
+.tile.field{border-color:#7da0bb}
+.tile.horn{border-color:#d9b341}
+.tile.line{border-color:#9fb09f}
+.tile.on{background:#43a24f;border-color:#ffd84a}
+.outs{display:flex;gap:8px}
+#outs{position:sticky;bottom:-10px;margin:auto -10px -10px;padding:6px 10px 10px;background:linear-gradient(rgba(10,68,35,0),#0a4423 18%)}
+.outs-l{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#cfeedd}
+.out{flex:1;min-height:48px;border-radius:12px;border:3px solid #cfd8dc;background:#0b2d19;font-size:17px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.05;padding:3px}
+.out span{font-size:12px;font-weight:600;color:#d8e8dc}
+.out.on{background:#ffd84a;color:#1b1b1b;border-color:#fff}
+.out.on span{color:#333}
+
+/* ---------- bottom (thumb zone) ---------- */
+footer{background:#161b22;border-top:1px solid #000;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#tabs .tab{grid-column:span 2}
+#tabs .tab:nth-child(n+4){grid-column:span 3}
+.tab{height:40px;border-radius:9px;background:#263040;font-size:14.5px;font-weight:700}
+.tab.on{background:#ffd84a;color:#1b1b1b}
+#betbar{display:flex;align-items:center;justify-content:space-between;margin:8px 0 6px}
+.bet small{display:block;font-size:11px;letter-spacing:.08em;color:#9fb6c6;line-height:1}
+#bet{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:6px}
+.act{height:42px;min-width:62px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:700}
+#undo{background:#3a4352;min-width:46px;font-size:18px}
+#rebet{background:#1b6fd8}
+#reset{background:#b3201f}
+#tray{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;justify-items:center}
+.disc{--sz:62px;width:var(--sz);height:var(--sz);border-radius:50%;position:relative;display:grid;place-items:center;
+  background:repeating-conic-gradient(var(--edge) 0 13deg,var(--c) 13deg 45deg);box-shadow:0 3px 7px rgba(0,0,0,.55);transition:transform .06s}
+.disc::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--c);border:2px solid var(--edge);opacity:1}
+.disc b{position:relative;font-size:16px;font-weight:800;color:var(--txt)}
+.disc:active{transform:scale(.9)}
+.bdg{position:absolute;top:-5px;right:-5px;min-width:23px;height:23px;padding:0 5px;border-radius:12px;background:#ffd84a;color:#111;font-size:14px;font-weight:800;display:grid;place-items:center;border:2px solid #161b22;font-style:normal;pointer-events:none}
+.bdg:empty{display:none}
+
+/* ---------- settings ---------- */
+dialog{border:0;border-radius:16px;background:#1b222c;color:#fff;width:min(92vw,420px);padding:16px;max-height:88dvh}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog h2{margin:0 0 10px;font-size:18px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row label{flex:1;font-size:14px}
+.row input[type=number],.row select{width:110px;height:38px;border-radius:8px;border:1px solid #3a4658;background:#0f141b;color:#fff;font-size:16px;padding:0 8px}
+.row input[type=checkbox]{width:22px;height:22px}
+.sw{width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:inline-block;vertical-align:middle;margin-right:6px}
+.sub{font-size:12px;color:#9fb6c6;margin:2px 0 6px}
+.dlg-act{display:flex;gap:8px;margin-top:14px}
+.dlg-act button{flex:1;height:44px;border-radius:10px;font-weight:700;background:#3a4352}
+.dlg-act .primary{background:#ffd84a;color:#1b1b1b}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="pay">
+    <div id="sel">Pick a bet</div>
+    <button id="gear" aria-label="Settings">⚙</button>
+    <div class="amt"><small>PAY</small><div id="amt">0</div></div>
+    <div id="stacks"></div>
+    <div id="note"></div>
+  </header>
+
+  <main id="felt">
+    <div id="grid"></div>
+    <div id="outs"></div>
+  </main>
+
+  <footer>
+    <nav id="tabs"></nav>
+    <div id="betbar">
+      <div class="bet"><small>BET</small><div id="bet">0</div></div>
+      <div class="acts">
+        <button class="act" id="undo" aria-label="Undo last chip">⌫</button>
+        <button class="act" id="rebet">Rebet</button>
+        <button class="act" id="reset">Reset</button>
+      </div>
+    </div>
+    <div id="tray"></div>
+  </footer>
+</div>
+
+<dialog id="dlg">
+  <h2>Settings</h2>
+  <div class="sub">Chip values, and which chips to pay with</div>
+  <div id="chipRows"></div>
+  <div class="row"><label>Round payouts down to<div class="sub" style="margin:0">usually your smallest chip</div></label><input type="number" id="round" min="1" step="1"></div>
+  <div class="row"><label>Add the bet back into the pay<div class="sub" style="margin:0">for taking a bet down</div></label><input type="checkbox" id="ret"></div>
+  <div class="dlg-act"><button id="defaults">Defaults</button><button class="primary" id="done">Done</button></div>
+</dialog>
+
+<script>
+/* ================= settings ================= */
+var CHIP_STYLE=[
+  {name:'White', c:'#f4f4f4',edge:'#1f5fd6',   txt:'#111'},
+  {name:'Red',   c:'#c62828',edge:'#fff',   txt:'#fff'},
+  {name:'Green', c:'#2e7d32',edge:'#fff',   txt:'#fff'},
+  {name:'Black', c:'#1c1c1c',edge:'#fff',   txt:'#fff'},
+  {name:'Yellow',c:'#f5c518',edge:'#333',   txt:'#222'}
+];
+function defaults(){return {chips:[{v:100,use:true},{v:500,use:true},{v:2500,use:true},{v:10000,use:true},{v:20000,use:true}],round:100,f12:3,ret:false};}
+function load(){
+  var d=defaults();
+  try{var s=JSON.parse(localStorage.getItem('crapsChipCalc')||'null'); if(s&&s.chips&&s.chips.length===5){d=Object.assign(d,s);}}catch(e){}
+  return d;
+}
+function save(){try{localStorage.setItem('crapsChipCalc',JSON.stringify(S));}catch(e){}}
+var S=load();
+
+/* ================= bets ================= */
+var NUMS=[4,5,6,8,9,10];
+var NUMTABS={
+  place:{name:'Place',    r:{4:[9,5],5:[7,5],6:[7,6],8:[7,6],9:[7,5],10:[9,5]}},
+  odds: {name:'Pass Odds',r:{4:[2,1],5:[3,2],6:[6,5],8:[6,5],9:[3,2],10:[2,1]}},
+  lay:  {name:"Don't Odds",r:{4:[1,2],5:[2,3],6:[5,6],8:[5,6],9:[2,3],10:[1,2]}},
+  hard: {name:'Hardways', r:{4:[7,1],6:[9,1],8:[9,1],10:[7,1]}}
+};
+var TAB_ORDER=['place','odds','lay','hard','props'];
+var TAB_NAMES={place:'Place',odds:'Pass Odds',lay:"Don't Odds",hard:'Hardways',field:'Field',props:'Props'};
+var ratio=function(r){return r[0]+':'+r[1];};
+var r2=function(r){return r[0]+' to '+r[1];};
+
+function horn(high,outs){return {id:'hh'+high,label:'High '+high,sub:'5 units',full:'Horn High '+high,cls:'horn',hh:true,outs:outs};}
+function tileTab(t){
+  if(t==='field'){
+    var f=[[2,[2,1]],[3,[1,1]],[4,[1,1]],[9,[1,1]],[10,[1,1]],[11,[1,1]],[12,[S.f12,1]]];
+    return [
+      {title:'Field — number rolled',opts:f.map(function(x){return {id:'f'+x[0],label:String(x[0]),sub:ratio(x[1]),full:'Field '+x[0],r:x[1],cls:'field'};})}
+    ];
+  }
+  return [
+    {title:null,opts:[
+      {id:'any7',label:'Any 7',sub:'4:1',full:'Any Seven',r:[4,1]},
+      {id:'anyc',label:'Any Craps',sub:'7:1',full:'Any Craps',r:[7,1]},
+      {id:'ce',label:'C & E',sub:'3:1 · 7:1',full:'C & E',outs:[{id:'c',label:'Craps',sub:'2·3·12',r:[3,1]},{id:'e',label:'Eleven',sub:'yo',r:[7,1]}]},
+      {id:'yo',label:'11',sub:'15:1',full:'Eleven',r:[15,1]},
+      {id:'p2',label:'2',sub:'30:1',full:'Two (aces)',r:[30,1]},
+      {id:'p3',label:'3',sub:'15:1',full:'Three (ace-deuce)',r:[15,1]},
+      {id:'p12',label:'12',sub:'30:1',full:'Twelve (boxcars)',r:[30,1]}
+    ]},
+    {title:'Horn High — bet in units of 5',opts:[
+      horn(2, [{id:'a',label:'2',sub:'57:5',r:[57,5]},{id:'b',label:'12',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}]),
+      horn(3, [{id:'a',label:'3',sub:'27:5',r:[27,5]},{id:'b',label:'11',sub:'11:5',r:[11,5]},{id:'c',label:'2 / 12',sub:'26:5',r:[26,5]}]),
+      horn(11,[{id:'a',label:'11',sub:'27:5',r:[27,5]},{id:'b',label:'3',sub:'11:5',r:[11,5]},{id:'c',label:'2 / 12',sub:'26:5',r:[26,5]}]),
+      horn(12,[{id:'a',label:'12',sub:'57:5',r:[57,5]},{id:'b',label:'2',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}])
+    ]}
+  ];
+}
+function findTile(tab,id){
+  var gs=tileTab(tab);
+  for(var i=0;i<gs.length;i++)for(var j=0;j<gs[i].opts.length;j++)if(gs[i].opts[j].id===id)return gs[i].opts[j];
+  return null;
+}
+
+/* ================= state ================= */
+var st={tab:'place',sel:null,out:null,bet:0,last:0,hist:[]};
+
+function getOpt(){
+  var nt=NUMTABS[st.tab];
+  if(nt){var r=nt.r[st.sel];return r?{label:nt.name+' '+st.sel,r:r}:null;}
+  var o=findTile(st.tab,st.sel); if(!o)return null;
+  if(o.outs){
+    var oc=o.outs.filter(function(x){return x.id===st.out;})[0]||o.outs[0];
+    return {label:o.full+' — '+oc.label+' rolls',r:oc.r,hh:!!o.hh};
+  }
+  return {label:o.full,r:o.r};
+}
+
+/* payout = bet * n/d, rounded DOWN to the rounding unit */
+function calc(bet,r,unit){
+  var raw=bet*r[0]/r[1];
+  var pay=Math.floor((bet*r[0])/(r[1]*unit))*unit;
+  return {raw:raw,pay:pay};
+}
+/* greedy chip breakdown over chips marked "use" */
+function breakdown(amount){
+  var idx=S.chips.map(function(c,i){return {v:c.v,i:i,use:c.use};}).filter(function(c){return c.use&&c.v>0;}).sort(function(a,b){return b.v-a.v;});
+  var counts=[0,0,0,0,0],left=amount;
+  idx.forEach(function(c){var n=Math.floor(left/c.v);counts[c.i]=n;left-=n*c.v;});
+  return {counts:counts,left:left};
+}
+var fmt=function(n){return Number(n).toLocaleString('en-US');};
+function fmtExact(x){return (Math.round(x*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});}
+function chipFace(v){return v>=1000?(v/1000)+'K':String(v);}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(8);}catch(e){}}
+
+/* ================= render ================= */
+var $=function(s){return document.querySelector(s);};
+
+function render(){
+  renderTabs(); renderGrid(); renderOuts(); renderPay(); renderBet();
+}
+function renderTabs(){
+  $('#tabs').innerHTML=TAB_ORDER.map(function(t){return '<button class="tab'+(t===st.tab?' on':'')+'" data-tab="'+t+'">'+TAB_NAMES[t]+'</button>';}).join('');
+}
+var PIPS={1:[[1,1]],2:[[0,0],[2,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[2,0],[0,2],[2,2]],5:[[0,0],[2,0],[1,1],[0,2],[2,2]],6:[[0,0],[2,0],[0,1],[2,1],[0,2],[2,2]]};
+function dieSVG(n){
+  var c=PIPS[n].map(function(p){return '<circle cx="'+(18+p[0]*32)+'" cy="'+(18+p[1]*32)+'" r="7.5" fill="#111"/>';}).join('');
+  return '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="16" fill="#fff"/>'+c+'</svg>';
+}
+function renderGrid(){
+  var nt=NUMTABS[st.tab],h='';
+  $('#grid').className=st.tab==='hard'?'fill':'';
+  if(st.tab==='hard'){
+    h='<div class="hw">'+[4,6,8,10].map(function(n){
+      var d=n/2;
+      return '<button class="hwt'+(st.sel===n?' on':'')+'" data-num="'+n+'" aria-label="Hard '+n+'"><div class="dice">'+dieSVG(d)+dieSVG(d)+'</div>'+r2(nt.r[n])+'</button>';
+    }).join('')+'</div>';
+  }else if(nt){
+    h='<div class="nums">'+NUMS.map(function(n){
+      var r=nt.r[n];
+      return '<button class="nb'+(st.sel===n?' on':'')+'" data-num="'+n+'"'+(r?'':' disabled')+'>'+n+'<span>'+(r?ratio(r):'')+'</span></button>';
+    }).join('')+'</div><div class="hint">Tap the number</div>';
+  }else{
+    h='<div class="grid">'+tileTab(st.tab).map(function(g){
+      return (g.title?'<div class="gt">'+g.title+'</div>':'')+g.opts.map(function(o){
+        return '<button class="tile '+(o.cls||'')+(st.sel===o.id?' on':'')+'" data-tile="'+o.id+'"'+(o.span?' style="grid-column:span '+o.span+'"':'')+'>'+o.label+'<span>'+o.sub+'</span></button>';
+      }).join('');
+    }).join('')+'</div>';
+  }
+  $('#grid').innerHTML=h;
+}
+function renderOuts(){
+  var o=(!NUMTABS[st.tab]&&st.sel)?findTile(st.tab,st.sel):null;
+  if(o&&o.outs){
+    var cur=st.out||o.outs[0].id;
+    $('#outs').innerHTML='<div class="outs-l">'+(o.hh?'Number rolled':'Result')+'</div><div class="outs" style="margin-top:4px">'+o.outs.map(function(x){
+      return '<button class="out'+(cur===x.id?' on':'')+'" data-out="'+x.id+'">'+x.label+'<span>'+x.sub+'</span></button>';
+    }).join('')+'</div>';
+  }else $('#outs').innerHTML='';
+}
+function discHTML(i,size){
+  var s=CHIP_STYLE[i];
+  return '<button class="disc" data-chip="'+i+'" style="--c:'+s.c+';--edge:'+s.edge+';--txt:'+s.txt+(size?';--sz:'+size+'px':'')+'" aria-label="'+s.name+' '+S.chips[i].v+'"><b>'+chipFace(S.chips[i].v)+'</b><i class="bdg"></i></button>';
+}
+function renderTray(){
+  $('#tray').innerHTML=S.chips.map(function(c,i){return discHTML(i);}).join('');
+  renderBet();
+}
+function betCounts(){var c=[0,0,0,0,0];st.hist.forEach(function(v){for(var i=0;i<5;i++)if(S.chips[i].v===v){c[i]++;break;}});return c;}
+function renderBet(){
+  $('#bet').textContent=fmt(st.bet);
+  var c=betCounts();
+  document.querySelectorAll('#tray .bdg').forEach(function(el,i){el.textContent=c[i]||'';});
+}
+
+function renderPay(){
+  var o=getOpt(),note='',pay=0,total=0,left=0,counts=[0,0,0,0,0];
+  if(!o){
+    $('#sel').textContent=st.sel?'Pick a bet':'Pick a bet below';
+  }else{
+    $('#sel').textContent=o.label+' · pays '+ratio(o.r);
+    if(st.bet>0){
+      var c=calc(st.bet,o.r,S.round);
+      pay=c.pay; total=pay+(S.ret?st.bet:0);
+      var b=breakdown(total); counts=b.counts; left=b.left;
+      if(c.raw>pay)note+='Exact '+fmtExact(c.raw)+' → <b>rounded down to '+fmt(pay)+'</b>. ';
+      if(S.ret)note+='Pay '+fmt(pay)+' + bet back '+fmt(st.bet)+'. ';
+      if(left>0)note+='<b>'+fmt(left)+' left over</b> — smaller chip needed. ';
+      if(o.hh&&st.bet%(5*S.round)!==0)note+='<b>Horn High is in units of 5 ('+fmt(5*S.round)+').</b> ';
+    }else note='Tap chips to enter the bet';
+  }
+  $('#amt').textContent=fmt(st.bet>0&&o?total:0);
+  $('#note').innerHTML=note;
+  $('#stacks').innerHTML=S.chips.map(function(c,i){
+    var s=CHIP_STYLE[i],n=counts[i],show=Math.min(n,7),stk='';
+    for(var k=0;k<show;k++)stk+='<div class="sc"></div>';
+    return '<div class="col'+(n?'':' zero')+'" style="--c:'+s.c+';--edge:'+s.edge+';--txt:'+s.txt+'">'+
+      '<div class="cnt">'+(n||'–')+'</div>'+
+      '<div class="stk">'+stk+'</div>'+(n>7?'<div class="more">+'+(n-7)+' more</div>':'')+
+      '<div class="den">'+fmt(c.v)+'</div></div>';
+  }).join('');
+}
+
+/* ================= events ================= */
+function addChip(i){
+  var v=S.chips[i].v; st.bet+=v; st.hist.push(v); buzz(); renderBet(); renderPay();
+}
+$('#tray').addEventListener('click',function(e){var b=e.target.closest('[data-chip]');if(b)addChip(+b.dataset.chip);});
+$('#undo').addEventListener('click',function(){var v=st.hist.pop();if(v){st.bet=Math.max(0,st.bet-v);}buzz();renderBet();renderPay();});
+$('#reset').addEventListener('click',function(){if(st.bet>0)st.last=st.bet;st.bet=0;st.hist=[];st.sel=null;st.out=null;buzz();render();});
+$('#rebet').addEventListener('click',function(){
+  if(!st.last)return;
+  st.bet=st.last; st.hist=[];
+  var b=breakdown2(st.last); st.hist=b;
+  buzz();renderBet();renderPay();
+});
+function breakdown2(amount){ // history chips for undo after rebet
+  var vals=S.chips.map(function(c){return c.v;}).sort(function(a,b){return b-a;}),out=[],left=amount;
+  vals.forEach(function(v){while(v>0&&left>=v){out.push(v);left-=v;}});
+  if(left>0)out.push(left);
+  return out;
+}
+$('#tabs').addEventListener('click',function(e){
+  var b=e.target.closest('[data-tab]');if(!b)return;
+  var t=b.dataset.tab,keep=NUMTABS[st.tab]&&NUMTABS[t]&&NUMTABS[t].r[st.sel];
+  st.tab=t; if(!keep)st.sel=null; st.out=null; buzz(); render();
+});
+$('#felt').addEventListener('click',function(e){
+  var n=e.target.closest('[data-num]'),t=e.target.closest('[data-tile]'),o=e.target.closest('[data-out]');
+  if(n){st.sel=+n.dataset.num;}
+  else if(t){st.sel=t.dataset.tile;var tile=findTile(st.tab,st.sel);st.out=tile&&tile.outs?tile.outs[0].id:null;}
+  else if(o){st.out=o.dataset.out;}
+  else return;
+  buzz(); renderGrid(); renderOuts(); renderPay();
+});
+
+/* ---------- settings dialog ---------- */
+var dlg=$('#dlg');
+function openSettings(){
+  $('#chipRows').innerHTML=S.chips.map(function(c,i){
+    var s=CHIP_STYLE[i];
+    return '<div class="row"><label><span class="sw" style="background:'+s.c+'"></span>'+s.name+'</label>'+
+      '<input type="number" min="1" step="1" data-v="'+i+'" value="'+c.v+'">'+
+      '<input type="checkbox" data-u="'+i+'"'+(c.use?' checked':'')+' title="Pay with this chip"></div>';
+  }).join('');
+  $('#round').value=S.round; $('#ret').checked=!!S.ret;
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+}
+function readSettings(){
+  document.querySelectorAll('[data-v]').forEach(function(el){var v=parseInt(el.value,10);if(v>0)S.chips[+el.dataset.v].v=v;});
+  document.querySelectorAll('[data-u]').forEach(function(el){S.chips[+el.dataset.u].use=el.checked;});
+  var r=parseInt($('#round').value,10); if(r>0)S.round=r;
+  S.ret=$('#ret').checked;
+  save(); renderTray(); render();
+}
+$('#gear').addEventListener('click',openSettings);
+$('#done').addEventListener('click',function(){readSettings();dlg.close?dlg.close():dlg.removeAttribute('open');});
+$('#defaults').addEventListener('click',function(){S=defaults();save();renderTray();render();openSettings();});
+dlg.addEventListener('change',readSettings);
+
+renderTray(); render();
+</script>
+</body>
+</html>
