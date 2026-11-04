@@ -44,13 +44,13 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer;borde
 .hwt{min-height:0;overflow:hidden;padding:10px 8px;border-radius:16px;border:3px solid #7da0bb;background:#0b1f28;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:700;color:#e6eef3}
 .hwt.on{background:#43a24f;border-color:#ffd84a;color:#fff}
 .dice{flex:1;min-height:0;width:100%;display:flex;gap:12px;align-items:center;justify-content:center}
-.dice svg{display:block;height:100%;max-height:64px;width:auto;aspect-ratio:1/1;max-width:calc(50% - 6px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.dice svg{display:block;height:100%;max-height:76px;width:auto;aspect-ratio:1/1;max-width:calc(50% - 6px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 .hint{margin-top:10px;text-align:center;font-size:13px;color:#b9dcc2}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}
 .gt{grid-column:1/-1;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#cfeedd;margin-top:2px}
 .gt:first-child{margin-top:0}
-.tile{min-height:46px;border-radius:12px;border:3px solid #a53a3a;background:#12240f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;font-size:19px;font-weight:800;line-height:1.05;text-align:center}
-.tile span{font-size:12px;font-weight:600;color:#d8e8dc}
+.tile{min-height:40px;border-radius:11px;border:3px solid #a53a3a;background:#12240f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px;font-size:17px;font-weight:800;line-height:1.05;text-align:center}
+.tile span{font-size:11px;font-weight:600;color:#d8e8dc}
 .tile.field{border-color:#7da0bb}
 .tile.horn{border-color:#d9b341}
 .tile.line{border-color:#9fb09f}
@@ -75,7 +75,7 @@ footer{background:#161b22;border-top:1px solid #000;padding:8px 10px calc(8px + 
 #bet{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .acts{display:flex;gap:6px}
 .act{height:42px;min-width:62px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:700}
-#undo{background:#3a4352;min-width:46px;font-size:18px}
+#undo{background:#f59e0b;color:#1b1b1b;min-width:58px;font-size:24px;font-weight:800;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 #rebet{background:#1b6fd8}
 #reset{background:#b3201f}
 #tray{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;justify-items:center}
@@ -84,6 +84,7 @@ footer{background:#161b22;border-top:1px solid #000;padding:8px 10px calc(8px + 
 .disc::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--c);border:2px solid var(--edge);opacity:1}
 .disc b{position:relative;font-size:16px;font-weight:800;color:var(--txt)}
 .disc:active{transform:scale(.9)}
+.disc:disabled{opacity:.25;filter:grayscale(1);pointer-events:none}
 .bdg{position:absolute;top:-5px;right:-5px;min-width:23px;height:23px;padding:0 5px;border-radius:12px;background:#ffd84a;color:#111;font-size:14px;font-weight:800;display:grid;place-items:center;border:2px solid #161b22;font-style:normal;pointer-events:none}
 .bdg:empty{display:none}
 
@@ -120,7 +121,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <footer>
     <nav id="tabs"></nav>
     <div id="betbar">
-      <div class="bet"><small>BET</small><div id="bet">0</div></div>
+      <div class="bet"><small id="betlbl">BET</small><div id="bet">0</div></div>
       <div class="acts">
         <button class="act" id="undo" aria-label="Undo last chip">⌫</button>
         <button class="act" id="rebet">Rebet</button>
@@ -147,7 +148,7 @@ var CHIP_STYLE=[
   {name:'Red',   c:'#c62828',edge:'#fff',   txt:'#fff'},
   {name:'Green', c:'#2e7d32',edge:'#fff',   txt:'#fff'},
   {name:'Black', c:'#1c1c1c',edge:'#fff',   txt:'#fff'},
-  {name:'Yellow',c:'#f5c518',edge:'#333',   txt:'#222'}
+  {name:'Yellow',c:'#f5c518',edge:'#fff',   txt:'#222'}
 ];
 function defaults(){return {chips:[{v:100,use:true},{v:500,use:true},{v:2500,use:true},{v:10000,use:true},{v:20000,use:true}],round:100,f12:3,ret:false};}
 function load(){
@@ -157,6 +158,7 @@ function load(){
 }
 function save(){try{localStorage.setItem('crapsChipCalc',JSON.stringify(S));}catch(e){}}
 var S=load();
+var MAX_BET=20000, HORN_MIN=500; /* table rules: max bet, and horn-high minimum */
 
 /* ================= bets ================= */
 var NUMS=[4,5,6,8,9,10];
@@ -171,31 +173,21 @@ var TAB_NAMES={place:'Place',odds:'Pass Odds',lay:"Don't Odds",hard:'Hardways',f
 var ratio=function(r){return r[0]+':'+r[1];};
 var r2=function(r){return r[0]+' to '+r[1];};
 
-function horn(high,outs){return {id:'hh'+high,label:'High '+high,sub:'5 units',full:'Horn High '+high,cls:'horn',hh:true,outs:outs};}
 function tileTab(t){
-  if(t==='field'){
-    var f=[[2,[2,1]],[3,[1,1]],[4,[1,1]],[9,[1,1]],[10,[1,1]],[11,[1,1]],[12,[S.f12,1]]];
-    return [
-      {title:'Field — number rolled',opts:f.map(function(x){return {id:'f'+x[0],label:String(x[0]),sub:ratio(x[1]),full:'Field '+x[0],r:x[1],cls:'field'};})}
-    ];
-  }
-  return [
-    {title:null,opts:[
-      {id:'any7',label:'Any 7',sub:'4:1',full:'Any Seven',r:[4,1]},
-      {id:'anyc',label:'Any Craps',sub:'7:1',full:'Any Craps',r:[7,1]},
-      {id:'ce',label:'C & E',sub:'3:1 · 7:1',full:'C & E',outs:[{id:'c',label:'Craps',sub:'2·3·12',r:[3,1]},{id:'e',label:'Eleven',sub:'yo',r:[7,1]}]},
-      {id:'yo',label:'11',sub:'15:1',full:'Eleven',r:[15,1]},
-      {id:'p2',label:'2',sub:'30:1',full:'Two (aces)',r:[30,1]},
-      {id:'p3',label:'3',sub:'15:1',full:'Three (ace-deuce)',r:[15,1]},
-      {id:'p12',label:'12',sub:'30:1',full:'Twelve (boxcars)',r:[30,1]}
-    ]},
-    {title:'Horn High — bet in units of 5',opts:[
-      horn(2, [{id:'a',label:'2',sub:'57:5',r:[57,5]},{id:'b',label:'12',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}]),
-      horn(3, [{id:'a',label:'3',sub:'27:5',r:[27,5]},{id:'b',label:'11',sub:'11:5',r:[11,5]},{id:'c',label:'2 / 12',sub:'26:5',r:[26,5]}]),
-      horn(11,[{id:'a',label:'11',sub:'27:5',r:[27,5]},{id:'b',label:'3',sub:'11:5',r:[11,5]},{id:'c',label:'2 / 12',sub:'26:5',r:[26,5]}]),
-      horn(12,[{id:'a',label:'12',sub:'57:5',r:[57,5]},{id:'b',label:'2',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}])
-    ]}
-  ];
+  function hh(high,outs){return {id:'hh'+high,label:'High '+high,sub:'5 units',full:'Horn High '+high,cls:'horn',hh:true,span:3,outs:outs};}
+  return [{title:null,opts:[
+    {id:'any7',label:'Any 7',sub:'4:1',full:'Any Seven',r:[4,1],span:12},
+    hh(2, [{id:'a',label:'2',sub:'57:5',r:[57,5]},{id:'b',label:'12',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}]),
+    hh(3, [{id:'a',label:'3',sub:'27:5',r:[27,5]},{id:'b',label:'11',sub:'11:5',r:[11,5]},{id:'c',label:'2 / 12',sub:'26:5',r:[26,5]}]),
+    hh(12,[{id:'a',label:'12',sub:'57:5',r:[57,5]},{id:'b',label:'2',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}]),
+    hh(11,[{id:'a',label:'11',sub:'27:5',r:[27,5]},{id:'b',label:'3',sub:'11:5',r:[11,5]},{id:'c',label:'2 / 12',sub:'26:5',r:[26,5]}]),
+    {id:'p2',label:'2',sub:'30:1',full:'Two (aces)',r:[30,1],span:6},
+    {id:'p12',label:'12',sub:'30:1',full:'Twelve (boxcars)',r:[30,1],span:6},
+    {id:'p3',label:'3',sub:'15:1',full:'Three (ace-deuce)',r:[15,1],span:4},
+    {id:'ce',label:'C & E',sub:'3:1 · 7:1',full:'C & E',span:4,outs:[{id:'c',label:'Craps',sub:'2·3·12',r:[3,1]},{id:'e',label:'Eleven',sub:'yo',r:[7,1]}]},
+    {id:'yo',label:'11',sub:'15:1',full:'Eleven',r:[15,1],span:4},
+    {id:'anyc',label:'Any Craps',sub:'7:1',full:'Any Craps',r:[7,1],span:12}
+  ]}];
 }
 function findTile(tab,id){
   var gs=tileTab(tab);
@@ -246,14 +238,14 @@ function renderTabs(){
 }
 var PIPS={1:[[1,1]],2:[[0,0],[2,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[2,0],[0,2],[2,2]],5:[[0,0],[2,0],[1,1],[0,2],[2,2]],6:[[0,0],[2,0],[0,1],[2,1],[0,2],[2,2]]};
 function dieSVG(n){
-  var c=PIPS[n].map(function(p){return '<circle cx="'+(18+p[0]*32)+'" cy="'+(18+p[1]*32)+'" r="7.5" fill="#111"/>';}).join('');
+  var c=PIPS[n].map(function(p){return '<circle cx="'+(22+p[0]*28)+'" cy="'+(22+p[1]*28)+'" r="12" fill="#111"/>';}).join('');
   return '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="16" fill="#fff"/>'+c+'</svg>';
 }
 function renderGrid(){
   var nt=NUMTABS[st.tab],h='';
   $('#grid').className=st.tab==='hard'?'fill':'';
   if(st.tab==='hard'){
-    h='<div class="hw">'+[4,6,8,10].map(function(n){
+    h='<div class="hw">'+[6,10,8,4].map(function(n){
       var d=n/2;
       return '<button class="hwt'+(st.sel===n?' on':'')+'" data-num="'+n+'" aria-label="Hard '+n+'"><div class="dice">'+dieSVG(d)+dieSVG(d)+'</div>'+r2(nt.r[n])+'</button>';
     }).join('')+'</div>';
@@ -289,8 +281,12 @@ function renderTray(){
   renderBet();
 }
 function betCounts(){var c=[0,0,0,0,0];st.hist.forEach(function(v){for(var i=0;i<5;i++)if(S.chips[i].v===v){c[i]++;break;}});return c;}
+function isHorn(){return st.tab==='props'&&typeof st.sel==='string'&&st.sel.indexOf('hh')===0;}
 function renderBet(){
   $('#bet').textContent=fmt(st.bet);
+  $('#betlbl').textContent=st.bet>=MAX_BET?'BET · MAX':(isHorn()?'BET · HORN MIN '+fmt(HORN_MIN):'BET');
+  var horn=isHorn();
+  document.querySelectorAll('#tray .disc').forEach(function(el,i){var v=S.chips[i].v;el.disabled=(st.bet+v>MAX_BET)||(horn&&v<HORN_MIN);});
   var c=betCounts();
   document.querySelectorAll('#tray .bdg').forEach(function(el,i){el.textContent=c[i]||'';});
 }
@@ -325,7 +321,7 @@ function renderPay(){
 
 /* ================= events ================= */
 function addChip(i){
-  var v=S.chips[i].v; st.bet+=v; st.hist.push(v); buzz(); renderBet(); renderPay();
+  var v=S.chips[i].v; if(st.bet+v>MAX_BET||(isHorn()&&v<HORN_MIN))return; st.bet+=v; st.hist.push(v); buzz(); renderBet(); renderPay();
 }
 $('#tray').addEventListener('click',function(e){var b=e.target.closest('[data-chip]');if(b)addChip(+b.dataset.chip);});
 $('#undo').addEventListener('click',function(){var v=st.hist.pop();if(v){st.bet=Math.max(0,st.bet-v);}buzz();renderBet();renderPay();});
@@ -353,7 +349,7 @@ $('#felt').addEventListener('click',function(e){
   else if(t){st.sel=t.dataset.tile;var tile=findTile(st.tab,st.sel);st.out=tile&&tile.outs?tile.outs[0].id:null;}
   else if(o){st.out=o.dataset.out;}
   else return;
-  buzz(); renderGrid(); renderOuts(); renderPay();
+  buzz(); renderGrid(); renderOuts(); renderPay(); renderBet();
 });
 
 /* ---------- settings dialog ---------- */
