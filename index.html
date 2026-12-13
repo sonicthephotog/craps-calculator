@@ -72,6 +72,11 @@ footer{background:#161b22;border-top:1px solid #000;padding:8px 10px calc(8px + 
 .tab.on{background:#ffd84a;color:#1b1b1b}
 #betbar{display:flex;align-items:center;justify-content:space-between;margin:8px 0 6px}
 .bet small{display:block;font-size:11px;letter-spacing:.08em;color:#9fb6c6;line-height:1}
+.betrow{display:flex;align-items:center;gap:9px}
+#fix{font-size:13px;font-weight:700;line-height:1;padding:4px 9px;border-radius:12px;color:#ffd84a;border:1.5px solid rgba(255,216,74,.55);background:rgba(255,216,74,.08);white-space:nowrap}
+#fix[hidden]{display:none}
+#fix.ok{color:#5ddc7a;border-color:rgba(93,220,122,.55);background:rgba(93,220,122,.08);pointer-events:none}
+#fix.dn{pointer-events:none}
 #bet{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .acts{display:flex;gap:6px}
 .act{height:42px;min-width:62px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:700}
@@ -121,7 +126,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   <footer>
     <nav id="tabs"></nav>
     <div id="betbar">
-      <div class="bet"><small id="betlbl">BET</small><div id="bet">0</div></div>
+      <div class="bet"><small id="betlbl">BET</small><div class="betrow"><div id="bet">0</div><button id="fix" hidden></button></div></div>
       <div class="acts">
         <button class="act" id="undo" aria-label="Undo last chip">⌫</button>
         <button class="act" id="rebet">Rebet</button>
@@ -159,6 +164,8 @@ function load(){
 function save(){try{localStorage.setItem('crapsChipCalc',JSON.stringify(S));}catch(e){}}
 var S=load();
 var MAX_BET=20000, HORN_MIN=500; /* table rules: max bet, and horn-high minimum */
+/* the max bet does not apply to odds bets (5x odds can run past it) */
+function maxBet(){return (st.tab==='odds'||st.tab==='lay')?Infinity:MAX_BET;}
 
 /* ================= bets ================= */
 var NUMS=[4,5,6,8,9,10];
@@ -174,7 +181,7 @@ var ratio=function(r){return r[0]+':'+r[1];};
 var r2=function(r){return r[0]+' to '+r[1];};
 
 function tileTab(t){
-  function hh(high,outs){return {id:'hh'+high,label:'High '+high,sub:'5 units',full:'Horn High '+high,cls:'horn',hh:true,span:3,outs:outs};}
+  function hh(high,outs){return {id:'hh'+high,label:'High '+high,sub:'5 units',full:'Horn High '+high,cls:'horn',hh:true,span:3,mult:5,outs:outs};}
   return [{title:null,opts:[
     {id:'any7',label:'Any 7',sub:'4:1',full:'Any Seven',r:[4,1],span:12},
     hh(2, [{id:'a',label:'2',sub:'57:5',r:[57,5]},{id:'b',label:'12',sub:'26:5',r:[26,5]},{id:'c',label:'3 / 11',sub:'11:5',r:[11,5]}]),
@@ -184,7 +191,7 @@ function tileTab(t){
     {id:'p2',label:'2',sub:'30:1',full:'Two (aces)',r:[30,1],span:6},
     {id:'p12',label:'12',sub:'30:1',full:'Twelve (boxcars)',r:[30,1],span:6},
     {id:'p3',label:'3',sub:'15:1',full:'Three (ace-deuce)',r:[15,1],span:4},
-    {id:'ce',label:'C & E',sub:'3:1 · 7:1',full:'C & E',span:4,outs:[{id:'c',label:'Craps',sub:'2·3·12',r:[3,1]},{id:'e',label:'Eleven',sub:'yo',r:[7,1]}]},
+    {id:'ce',label:'C & E',sub:'3:1 · 7:1',full:'C & E',span:4,mult:2,outs:[{id:'c',label:'Craps',sub:'2·3·12',r:[3,1]},{id:'e',label:'Eleven',sub:'yo',r:[7,1]}]},
     {id:'yo',label:'11',sub:'15:1',full:'Eleven',r:[15,1],span:4},
     {id:'anyc',label:'Any Craps',sub:'7:1',full:'Any Craps',r:[7,1],span:12}
   ]}];
@@ -204,7 +211,7 @@ function getOpt(){
   var o=findTile(st.tab,st.sel); if(!o)return null;
   if(o.outs){
     var oc=o.outs.filter(function(x){return x.id===st.out;})[0]||o.outs[0];
-    return {label:o.full+' — '+oc.label+' rolls',r:oc.r,hh:!!o.hh};
+    return {label:o.full+' — '+oc.label+' rolls',r:oc.r,t:oc.t||0,hh:!!o.hh};
   }
   return {label:o.full,r:o.r};
 }
@@ -282,11 +289,33 @@ function renderTray(){
 }
 function betCounts(){var c=[0,0,0,0,0];st.hist.forEach(function(v){for(var i=0;i<5;i++)if(S.chips[i].v===v){c[i]++;break;}});return c;}
 function isHorn(){return st.tab==='props'&&typeof st.sel==='string'&&st.sel.indexOf('hh')===0;}
+/* smallest bet increment that pays out exactly (no rounding), for the selected bet */
+function gcd(a,b){return b?gcd(b,a%b):a;}
+function lcm(a,b){return a/gcd(a,b)*b;}
+function betStep(){
+  var u=S.round,ratios,mult=1;
+  if(NUMTABS[st.tab]){var r=NUMTABS[st.tab].r[st.sel]; if(!r)return 0; ratios=[r];}
+  else{var t=st.sel?findTile(st.tab,st.sel):null; if(!t)return 0; ratios=t.outs?t.outs.map(function(x){return x.r;}):[t.r]; mult=t.mult||1;}
+  var step=u*mult;
+  ratios.forEach(function(r){var d=r[1]*u; step=lcm(step,d/gcd(r[0],d));});
+  return step;
+}
+function renderFix(){
+  var el=$('#fix'),step=betStep();
+  el.hidden=true; el.className=''; el.dataset.add='';
+  if(!step||step<=S.round||st.bet<=0)return;       /* every bet is already "right" */
+  var rem=st.bet%step;
+  if(rem===0){el.hidden=false;el.className='ok';el.textContent='✓';el.setAttribute('aria-label','Bet pays in full');return;}
+  var add=step-rem;
+  if(st.bet+add<=maxBet()){el.hidden=false;el.textContent='+'+fmt(add);el.dataset.add=add;el.setAttribute('aria-label','Add '+add+' to pay in full, tap to add');}
+  else if(st.bet-rem>0){el.hidden=false;el.className='dn';el.textContent='−'+fmt(rem);el.setAttribute('aria-label','Take off '+rem+' to pay in full');}
+}
 function renderBet(){
   $('#bet').textContent=fmt(st.bet);
-  $('#betlbl').textContent=st.bet>=MAX_BET?'BET · MAX':(isHorn()?'BET · HORN MIN '+fmt(HORN_MIN):'BET');
+  $('#betlbl').textContent=st.bet>=maxBet()?'BET · MAX':(isHorn()?'BET · HORN MIN '+fmt(HORN_MIN):'BET');
   var horn=isHorn();
-  document.querySelectorAll('#tray .disc').forEach(function(el,i){var v=S.chips[i].v;el.disabled=(st.bet+v>MAX_BET)||(horn&&v<HORN_MIN);});
+  document.querySelectorAll('#tray .disc').forEach(function(el,i){var v=S.chips[i].v;el.disabled=(st.bet+v>maxBet())||(horn&&v<HORN_MIN);});
+  renderFix();
   var c=betCounts();
   document.querySelectorAll('#tray .bdg').forEach(function(el,i){el.textContent=c[i]||'';});
 }
@@ -299,10 +328,12 @@ function renderPay(){
     $('#sel').textContent=o.label+' · pays '+ratio(o.r);
     if(st.bet>0){
       var c=calc(st.bet,o.r,S.round);
-      pay=c.pay; total=pay+(S.ret?st.bet:0);
+      var take=o.t?st.bet*o.t/5:0;
+      pay=c.pay; total=pay+(S.ret?st.bet-take:0);
       var b=breakdown(total); counts=b.counts; left=b.left;
+      if(take>0)note+='<b>Take '+fmtExact(take)+' from the bet.</b> ';
       if(c.raw>pay)note+='Exact '+fmtExact(c.raw)+' → <b>rounded down to '+fmt(pay)+'</b>. ';
-      if(S.ret)note+='Pay '+fmt(pay)+' + bet back '+fmt(st.bet)+'. ';
+      if(S.ret)note+='Pay '+fmt(pay)+' + bet back '+fmt(st.bet-take)+'. ';
       if(left>0)note+='<b>'+fmt(left)+' left over</b> — smaller chip needed. ';
       if(o.hh&&st.bet%(5*S.round)!==0)note+='<b>Horn High is in units of 5 ('+fmt(5*S.round)+').</b> ';
     }else note='Tap chips to enter the bet';
@@ -321,9 +352,15 @@ function renderPay(){
 
 /* ================= events ================= */
 function addChip(i){
-  var v=S.chips[i].v; if(st.bet+v>MAX_BET||(isHorn()&&v<HORN_MIN))return; st.bet+=v; st.hist.push(v); buzz(); renderBet(); renderPay();
+  var v=S.chips[i].v; if(st.bet+v>maxBet()||(isHorn()&&v<HORN_MIN))return; st.bet+=v; st.hist.push(v); buzz(); renderBet(); renderPay();
 }
 $('#tray').addEventListener('click',function(e){var b=e.target.closest('[data-chip]');if(b)addChip(+b.dataset.chip);});
+$('#fix').addEventListener('click',function(){
+  var add=+this.dataset.add; if(!add)return;
+  S.chips.map(function(c,i){return {v:c.v,i:i};}).sort(function(a,b){return b.v-a.v;}).forEach(function(c){
+    var n=Math.floor(add/c.v); add-=n*c.v; for(var k=0;k<n;k++)addChip(c.i);
+  });
+});
 $('#undo').addEventListener('click',function(){var v=st.hist.pop();if(v){st.bet=Math.max(0,st.bet-v);}buzz();renderBet();renderPay();});
 $('#reset').addEventListener('click',function(){if(st.bet>0)st.last=st.bet;st.bet=0;st.hist=[];st.sel=null;st.out=null;buzz();render();});
 $('#rebet').addEventListener('click',function(){
